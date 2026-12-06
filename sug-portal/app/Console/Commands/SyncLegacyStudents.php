@@ -16,12 +16,14 @@ use Illuminate\Support\Str;
 
 class SyncLegacyStudents extends Command
 {
-    protected $signature = 'students:sync-source|students:sync-legacy
+    protected $signature = 'students:sync-source
         {--dry-run : Inspect and report without changing SUG data}
         {--limit= : Limit the number of source students processed}
         {--session= : Use a specific legacy session name instead of the current session}';
 
     protected $description = 'Safely synchronize existing student-portal accounts into the SUG portal';
+
+    protected $aliases = ['students:sync-legacy'];
 
     public function handle(): int
     {
