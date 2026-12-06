@@ -44,6 +44,8 @@ class PaymentConfigController extends Controller
             'quickteller_client_id' => '',
             'quickteller_secret' => '',
             'quickteller_base_url' => 'https://sandbox.interswitchng.com/paymentgateway/api/v1',
+            'quickteller_auth_url' => 'https://passport-sandbox.interswitchng.com/passport/oauth/token',
+            'quickteller_verify_url' => 'https://sandbox.interswitchng.com/collections/api/v1/gettransaction.json',
             'quickteller_logo' => '',
         ];
 
@@ -76,10 +78,19 @@ class PaymentConfigController extends Controller
             'payments.quickteller_client_id' => 'nullable|string',
             'payments.quickteller_secret' => 'nullable|string',
             'payments.quickteller_base_url' => 'nullable|string',
+            'payments.quickteller_auth_url' => 'nullable|url',
+            'payments.quickteller_verify_url' => 'nullable|url',
             'payments.quickteller_logo' => 'nullable|image|max:2048',
         ]);
 
         foreach ($request->payments as $key => $value) {
+            // Do not erase an existing secret when the masked password field
+            // is intentionally left blank during an unrelated settings edit.
+            if (in_array($key, ['paystack_secret_key', 'flutterwave_secret_key', 'opay_secret_key', 'quickteller_secret'], true)
+                && $value === '') {
+                continue;
+            }
+
             $saveValue = $value;
 
             if ($key === 'enabled_gateways' && is_array($value)) {

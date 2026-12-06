@@ -217,11 +217,19 @@
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Secret</label>
-                                <input type="password" name="payments[quickteller_secret]" value="{{ $config['quickteller_secret'] }}" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                                <input type="password" name="payments[quickteller_secret]" value="" placeholder="Leave blank to keep the current secret" autocomplete="new-password" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Base URL</label>
                                 <input type="text" name="payments[quickteller_base_url]" value="{{ $config['quickteller_base_url'] }}" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-500 uppercase mb-1">OAuth Token URL</label>
+                                <input type="url" name="payments[quickteller_auth_url]" value="{{ $config['quickteller_auth_url'] }}" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Transaction Verify URL</label>
+                                <input type="url" name="payments[quickteller_verify_url]" value="{{ $config['quickteller_verify_url'] }}" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
                             </div>
                         </div>
                     </div>

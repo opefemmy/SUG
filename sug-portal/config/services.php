@@ -35,4 +35,14 @@ return [
         ],
     ],
 
+    'quickteller' => [
+        'merchant_code' => env('QUICKTELLER_MERCHANT_CODE'),
+        'payable_code' => env('QUICKTELLER_PAYABLE_CODE'),
+        'client_id' => env('QUICKTELLER_CLIENT_ID'),
+        'secret' => env('QUICKTELLER_SECRET'),
+        'base_url' => env('QUICKTELLER_BASE_URL'),
+        'auth_url' => env('QUICKTELLER_AUTH_URL'),
+        'verify_url' => env('QUICKTELLER_VERIFY_URL'),
+    ],
+
 ];

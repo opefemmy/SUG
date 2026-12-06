@@ -245,7 +245,11 @@ class FeeController extends Controller
 
     public function callback(Request $request)
     {
-        $reference = $request->query('reference') ?? $request->input('reference');
+        $reference = $request->query('reference')
+            ?? $request->query('txnref')
+            ?? $request->input('reference')
+            ?? $request->input('txnref')
+            ?? $request->input('transactionReference');
         if (!$reference) {
             return redirect()->route('student.fees')->with('error', 'Invalid payment callback: No reference provided.');
         }
