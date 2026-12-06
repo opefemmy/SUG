@@ -25,12 +25,15 @@ class SyncLegacyStudents extends Command
 
     public function handle(): int
     {
-        $legacy = $this->resolveSourceConnection();
-        if (!$legacy) return self::FAILURE;
+        $legacy = DB::connection('student_source');
+        if (!config('database.connections.student_source.database') || !config('database.connections.student_source.username')) {
+            $this->error('Student source read-only connection is not configured. Set STUDENT_SOURCE_DB_* in the SUG shared .env.');
+            return self::FAILURE;
+        }
         try {
             $legacy->getPdo();
         } catch (\Throwable $e) {
-            $this->error('Student source database connection failed: '.$e->getMessage());
+            $this->error('Student source read-only database connection failed: '.$e->getMessage());
             return self::FAILURE;
         }
 
@@ -128,40 +131,6 @@ class SyncLegacyStudents extends Command
     private function resolveLegacySession($legacy): ?string
     {
         return $this->option('session') ?: $legacy->table('sessions')->where('is_current', 1)->value('name');
-    }
-
-    private function resolveSourceConnection()
-    {
-        try {
-            if (DB::connection()->getSchemaBuilder()->hasTable('public_users')) return DB::connection();
-        } catch (\Throwable) {
-            // The source may be the separate existing student portal database.
-        }
-
-        $paths = [
-            '/home/newportalroot/repos/portal_node_IJERO/.env',
-            base_path('../portal_node_IJERO/.env'),
-        ];
-        foreach ($paths as $path) {
-            if (!is_readable($path)) continue;
-            $values = [];
-            foreach (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
-                if (preg_match('/^\s*(DB_HOST|DB_PORT|DB_NAME|DB_USER|DB_PASS)\s*=\s*["\']?(.*?)["\']?\s*$/', $line, $m)) {
-                    $values[$m[1]] = trim($m[2]);
-                }
-            }
-            if (empty($values['DB_NAME']) || empty($values['DB_USER'])) continue;
-            config(['database.connections.student_source' => [
-                'driver' => 'mysql', 'host' => $values['DB_HOST'] ?? '127.0.0.1',
-                'port' => $values['DB_PORT'] ?? '3306', 'database' => $values['DB_NAME'],
-                'username' => $values['DB_USER'], 'password' => $values['DB_PASS'] ?? '',
-                'charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci',
-                'prefix' => '', 'strict' => true, 'engine' => null,
-            ]]);
-            return DB::connection('student_source');
-        }
-        $this->error('Could not locate the existing student portal database. No new variables are required when its .env is at the normal production path.');
-        return null;
     }
 
     private function findByName($query, ?string $name)
