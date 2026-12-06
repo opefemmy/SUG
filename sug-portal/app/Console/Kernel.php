@@ -9,7 +9,12 @@ class Kernel extends ConsoleKernel
 {
     protected function schedule(Schedule $schedule): void
     {
-        // Scheduled tasks may be registered here.
+        // Keep SUG student accounts aligned with the existing student portal.
+        // The command is idempotent and never deletes SUG records.
+        $schedule->command('students:sync-source --no-interaction')
+            ->everyTenMinutes()
+            ->withoutOverlapping()
+            ->onOneServer();
     }
 
     protected function commands(): void
