@@ -86,9 +86,18 @@ class SyncLegacyStudents extends Command
                 $department = $this->findByName(Department::query(), $source->department_name ?: ($import->department ?? null));
                 $programme = $this->findByName(Programme::query(), $source->programme_name ?: ($import->programme ?? null));
 
-                if (!$matric || !$email || !$name || !$school || !$department || !$programme || !$level) {
+                $missing = array_filter([
+                    !$matric ? 'matric' : null,
+                    !$email ? 'email' : null,
+                    !$name ? 'name' : null,
+                    !$school ? 'school' : null,
+                    !$department ? 'department' : null,
+                    !$programme ? 'programme' : null,
+                    !$level ? 'level' : null,
+                ]);
+                if ($missing) {
                     $stats['skipped']++;
-                    $this->warn("SKIP source #{$source->source_id}: missing matric/email/name or academic mapping");
+                    $this->warn("SKIP source #{$source->source_id}: missing ".implode(',', $missing));
                     continue;
                 }
 
