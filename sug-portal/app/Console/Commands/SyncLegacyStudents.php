@@ -147,7 +147,9 @@ class SyncLegacyStudents extends Command
     private function findByName($query, ?string $name)
     {
         if (!$name) return null;
-        $normalized = preg_replace('/\s+/', ' ', trim($name));
+        // Source labels may include an abbreviation, e.g. "Allied Health Sciences (SAHS)".
+        $normalized = preg_replace('/\s*\([^)]*\)/', '', trim($name));
+        $normalized = preg_replace('/\s+/', ' ', $normalized);
         return $query->whereRaw('LOWER(name) = ?', [strtolower($normalized)])->first()
             ?: $query->where('name', 'like', '%'.$normalized.'%')->first();
     }
@@ -156,7 +158,7 @@ class SyncLegacyStudents extends Command
     {
         if (!$value) return null;
         $value = preg_replace('/[^0-9]/', '', (string) $value);
-        return $value === '' ? null : Level::where('level_number', $value)->first();
+        return $value === '' ? null : Level::where('level_number', 'like', $value.'%')->first();
     }
 
     private function admissionYear(string $matric): int
