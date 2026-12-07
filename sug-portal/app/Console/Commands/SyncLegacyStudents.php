@@ -13,6 +13,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Spatie\Permission\Models\Role;
 
 class SyncLegacyStudents extends Command
 {
@@ -27,6 +28,17 @@ class SyncLegacyStudents extends Command
 
     public function handle(): int
     {
+        $lockHandle = fopen(storage_path('framework/student-source-sync.lock'), 'c');
+        if (!$lockHandle || !flock($lockHandle, LOCK_EX | LOCK_NB)) {
+            $this->line('Another student source sync is already running; skipping this run.');
+            if (is_resource($lockHandle)) fclose($lockHandle);
+            return self::SUCCESS;
+        }
+        register_shutdown_function(static function () use ($lockHandle): void {
+            flock($lockHandle, LOCK_UN);
+            fclose($lockHandle);
+        });
+
         $legacy = DB::connection('student_source');
         if (!config('database.connections.student_source.database') || !config('database.connections.student_source.username')) {
             $this->error('Student source read-only connection is not configured. Set STUDENT_SOURCE_DB_* in the SUG shared .env.');
@@ -83,6 +95,9 @@ class SyncLegacyStudents extends Command
         $departments = Department::all();
         $programmes = Programme::all();
         $levels = Level::all();
+        if (!$this->option('dry-run')) {
+            Role::firstOrCreate(['name' => 'student', 'guard_name' => 'web']);
+        }
 
         foreach ($query->cursor() as $source) {
             $stats['seen']++;
