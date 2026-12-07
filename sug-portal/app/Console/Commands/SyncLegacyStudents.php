@@ -13,7 +13,6 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Spatie\Permission\Models\Role;
 
 class SyncLegacyStudents extends Command
 {
@@ -95,8 +94,15 @@ class SyncLegacyStudents extends Command
         $departments = Department::all();
         $programmes = Programme::all();
         $levels = Level::all();
+        $studentRoleId = null;
         if (!$this->option('dry-run')) {
-            Role::firstOrCreate(['name' => 'student', 'guard_name' => 'web']);
+            $studentRoleId = DB::table('roles')->where('name', 'student')->where('guard_name', 'web')->value('id');
+            if (!$studentRoleId) {
+                $studentRoleId = DB::table('roles')->insertGetId([
+                    'name' => 'student', 'guard_name' => 'web',
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
         }
 
         foreach ($query->cursor() as $source) {
@@ -130,7 +136,7 @@ class SyncLegacyStudents extends Command
                     continue;
                 }
 
-                DB::transaction(function () use ($source, $email, $name, $matric, $school, $department, $programme, $level, $targetSession, &$stats) {
+                DB::transaction(function () use ($source, $email, $name, $matric, $school, $department, $programme, $level, $targetSession, $studentRoleId, &$stats) {
                     $user = User::where('email', $email)->first() ?: User::whereHas('student', fn ($q) => $q->where('matric_no', $matric))->first();
                     $created = !$user;
                     $user ??= new User();
@@ -140,7 +146,11 @@ class SyncLegacyStudents extends Command
                         $user->password = preg_match('/^\$(2y|2b|argon2i|argon2id)\$/', $hash) ? $hash : Hash::make(Str::random(40));
                     }
                     $user->save();
-                    $user->assignRole('student');
+                    DB::table('model_has_roles')->insertOrIgnore([
+                        'role_id' => $studentRoleId,
+                        'model_type' => User::class,
+                        'model_id' => $user->id,
+                    ]);
                     $student = Student::updateOrCreate(['user_id' => $user->id], [
                         'matric_no' => $matric,
                         'school_id' => $school->id,
