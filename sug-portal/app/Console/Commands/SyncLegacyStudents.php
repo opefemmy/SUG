@@ -57,6 +57,12 @@ class SyncLegacyStudents extends Command
             ->leftJoin('schools as sch', 'sch.id', '=', 'sp.school_id')
             ->leftJoin('departments as dep', 'dep.id', '=', 'sp.department_id')
             ->leftJoin('programmes as prog', 'prog.id', '=', 'sp.programme_id')
+            ->leftJoin('student_imports as si', function ($join) {
+                $join->on('si.id', '=', DB::raw("COALESCE(
+                    (SELECT MAX(si2.id) FROM student_imports si2 WHERE si2.matric_number = pu.matric_number),
+                    (SELECT MAX(si3.id) FROM student_imports si3 WHERE si3.student_email = pu.username)
+                )"));
+            })
             ->where('pu.role', 'student')
             ->select([
                 'pu.id as source_id', 'pu.first_name', 'pu.middle_name', 'pu.last_name',
@@ -65,11 +71,18 @@ class SyncLegacyStudents extends Command
                 'sp.phone as profile_phone', 'sp.school_id as source_school_id',
                 'sp.department_id as source_department_id', 'sp.programme_id as source_programme_id',
                 'sch.name as school_name', 'dep.name as department_name', 'prog.name as programme_name',
+                'si.school as import_school', 'si.department as import_department',
+                'si.programme as import_programme', 'si.student_level as import_student_level',
+                'si.level as import_level', 'si.year_of_entry as import_year_of_entry',
             ])
             ->orderBy('pu.id');
 
         if ($this->option('limit')) $query->limit((int) $this->option('limit'));
         $stats = ['seen' => 0, 'created' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0];
+        $schools = School::all();
+        $departments = Department::all();
+        $programmes = Programme::all();
+        $levels = Level::all();
 
         foreach ($query->cursor() as $source) {
             $stats['seen']++;
@@ -77,14 +90,10 @@ class SyncLegacyStudents extends Command
                 $matric = trim((string) $source->matric_number);
                 $email = strtolower(trim((string) $source->username));
                 $name = trim(implode(' ', array_filter([$source->first_name, $source->middle_name, $source->last_name])));
-                $import = $legacy->table('student_imports')
-                    ->where(function ($q) use ($matric, $email) {
-                        $q->where('matric_number', $matric)->orWhereRaw('LOWER(student_email) = ?', [$email]);
-                    })->orderByDesc('id')->first();
-                $level = $this->findLevel($source->profile_level ?: ($import->level ?? $import->student_level ?? null));
-                $school = $this->findByName(School::query(), $source->school_name ?: ($import->school ?? null));
-                $department = $this->findByName(Department::query(), $source->department_name ?: ($import->department ?? null));
-                $programme = $this->findByName(Programme::query(), $source->programme_name ?: ($import->programme ?? null));
+                $level = $this->findLevel($levels, $source->profile_level ?: ($source->import_level ?: $source->import_student_level));
+                $school = $this->findByName($schools, $source->school_name ?: $source->import_school);
+                $department = $this->findByName($departments, $source->department_name ?: $source->import_department);
+                $programme = $this->findByName($programmes, $source->programme_name ?: $source->import_programme);
 
                 $missing = array_filter([
                     !$matric ? 'matric' : null,
@@ -144,21 +153,22 @@ class SyncLegacyStudents extends Command
         return $this->option('session') ?: $legacy->table('sessions')->where('is_current', 1)->value('name');
     }
 
-    private function findByName($query, ?string $name)
+    private function findByName($models, ?string $name)
     {
         if (!$name) return null;
         // Source labels may include an abbreviation, e.g. "Allied Health Sciences (SAHS)".
         $normalized = preg_replace('/\s*\([^)]*\)/', '', trim($name));
         $normalized = preg_replace('/\s+/', ' ', $normalized);
-        return $query->whereRaw('LOWER(name) = ?', [strtolower($normalized)])->first()
-            ?: $query->where('name', 'like', '%'.$normalized.'%')->first();
+        $lower = strtolower($normalized);
+        return $models->first(fn ($model) => strtolower($model->name) === $lower)
+            ?: $models->first(fn ($model) => str_contains(strtolower($model->name), $lower));
     }
 
-    private function findLevel($value)
+    private function findLevel($models, $value)
     {
         if (!$value) return null;
         $value = preg_replace('/[^0-9]/', '', (string) $value);
-        return $value === '' ? null : Level::where('level_number', 'like', $value.'%')->first();
+        return $value === '' ? null : $models->first(fn ($model) => str_starts_with((string) $model->level_number, $value));
     }
 
     private function admissionYear(string $matric): int
